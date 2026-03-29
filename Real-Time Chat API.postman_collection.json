@@ -1,0 +1,1035 @@
+{
+  "info": {
+    "name": "Real-Time Chat API - Production Ready",
+    "description": "Industry-standard Postman collection for Real-Time Chat Application.\n\n**Base URL:** `http://localhost:5050`\n\n**Auth Flow:**\n1. Register → Get OTP in response\n2. Verify OTP → Account activated\n3. Login → Get JWT Token\n4. Use token in Authorization header: `Bearer {token}`\n\n**Socket.IO:** Connect to `ws://localhost:5050` with auth token\n\nCreated: 2024",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "🔐 Authentication",
+      "item": [
+        {
+          "name": "1️⃣ Register User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"SecurePass123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Register new user. Returns OTP in response (for dev only - in production OTP goes to email)."
+          },
+          "response": [
+            {
+              "name": "Success - User Registered",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"SecurePass123\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/auth/register"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"message\": \"User registered. Verify OTP.\",\n  \"email\": \"john.doe@example.com\",\n  \"otp\": \"123456\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Parse response",
+                  "const jsonData = pm.response.json();",
+                  "",
+                  "// Save email for next request",
+                  "pm.environment.set(\"registered_email\", jsonData.email);",
+                  "",
+                  "// Save OTP for verification",
+                  "pm.environment.set(\"last_otp\", jsonData.otp);",
+                  "",
+                  "// Verify response structure",
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has required fields\", function () {",
+                  "    pm.expect(jsonData).to.have.property(\"message\");",
+                  "    pm.expect(jsonData).to.have.property(\"email\");",
+                  "    pm.expect(jsonData).to.have.property(\"otp\");",
+                  "});",
+                  "",
+                  "pm.test(\"OTP is 6 digits\", function () {",
+                  "    pm.expect(jsonData.otp).to.match(/^\\d{6}$/);",
+                  "});",
+                  "",
+                  "// Log OTP for manual testing",
+                  "console.log(\"Registration OTP:\", jsonData.otp);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2️⃣ Verify OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registered_email}}\",\n  \"otp\": \"{{last_otp}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/verify-otp",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "verify-otp"]
+            },
+            "description": "Verify OTP to activate account. Uses email and OTP from previous register request."
+          },
+          "response": [
+            {
+              "name": "Success - Account Verified",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"john.doe@example.com\",\n  \"otp\": \"123456\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/auth/verify-otp"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"message\": \"Account verified\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const jsonData = pm.response.json();",
+                  "",
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Account verified successfully\", function () {",
+                  "    pm.expect(jsonData.message).to.eql(\"Account verified\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3️⃣ Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registered_email}}\",\n  \"password\": \"SecurePass123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Login to get JWT token. Token is automatically saved to environment variable."
+          },
+          "response": [
+            {
+              "name": "Success - Token Generated",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"SecurePass123\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/auth/login"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"user\": {\n    \"_id\": \"507f1f77bcf86cd799439011\",\n    \"name\": \"John Doe\",\n    \"email\": \"john.doe@example.com\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const jsonData = pm.response.json();",
+                  "",
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has token\", function () {",
+                  "    pm.expect(jsonData).to.have.property(\"token\");",
+                  "    pm.expect(jsonData.token).to.be.a(\"string\");",
+                  "});",
+                  "",
+                  "// Save JWT token for subsequent requests",
+                  "pm.environment.set(\"auth_token\", jsonData.token);",
+                  "",
+                  "// Save user data",
+                  "if (jsonData.user) {",
+                  "    pm.environment.set(\"user_id\", jsonData.user._id);",
+                  "    pm.environment.set(\"user_name\", jsonData.user.name);",
+                  "}",
+                  "",
+                  "console.log(\"JWT Token saved to environment\");"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "🆕 Register User 2 (For Chat Testing)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jane Smith\",\n  \"email\": \"jane.smith@example.com\",\n  \"password\": \"SecurePass123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Register second user for 1-on-1 chat testing."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const jsonData = pm.response.json();",
+                  "",
+                  "pm.environment.set(\"user2_email\", jsonData.email);",
+                  "pm.environment.set(\"user2_otp\", jsonData.otp);",
+                  "",
+                  "console.log(\"User 2 OTP:\", jsonData.otp);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "✅ Verify OTP User 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{user2_email}}\",\n  \"otp\": \"{{user2_otp}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/verify-otp",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "verify-otp"]
+            },
+            "description": "Verify second user."
+          },
+          "response": []
+        },
+        {
+          "name": "🔑 Login User 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{user2_email}}\",\n  \"password\": \"SecurePass123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Get token for user 2."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const jsonData = pm.response.json();",
+                  "pm.environment.set(\"user2_token\", jsonData.token);",
+                  "if (jsonData.user) {",
+                  "    pm.environment.set(\"user2_id\", jsonData.user._id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Authentication endpoints. Follow the flow: Register → Verify OTP → Login → Use Token."
+    },
+    {
+      "name": "💬 Chat Management",
+      "item": [
+        {
+          "name": "Create 1-on-1 Chat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{user2_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/chats/private",
+              "host": ["{{base_url}}"],
+              "path": ["api", "chats", "private"]
+            },
+            "description": "Create private chat with another user."
+          },
+          "response": [
+            {
+              "name": "Success - Chat Created",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"chat\": {\n    \"_id\": \"507f1f77bcf86cd799439012\",\n    \"isGroup\": false,\n    \"members\": [\n      {\"_id\": \"507f1f77bcf86cd799439011\", \"name\": \"John Doe\"},\n      {\"_id\": \"507f1f77bcf86cd799439013\", \"name\": \"Jane Smith\"}\n    ],\n    \"createdAt\": \"2024-01-15T10:00:00.000Z\"\n  },\n  \"isNew\": true\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const jsonData = pm.response.json();",
+                  "",
+                  "pm.test(\"Chat created successfully\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(jsonData).to.have.property(\"chat\");",
+                  "    pm.expect(jsonData).to.have.property(\"isNew\");",
+                  "});",
+                  "",
+                  "// Save chat ID",
+                  "if (jsonData.chat) {",
+                  "    pm.environment.set(\"chat_id\", jsonData.chat._id);",
+                  "    console.log(`Chat ID: ${jsonData.chat._id}`);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Group Chat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"groupName\": \"Development Team\",\n  \"members\": [\"{{user2_id}}\"]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/chats/group",
+              "host": ["{{base_url}}"],
+              "path": ["api", "chats", "group"]
+            },
+            "description": "Create group chat. You are automatically admin."
+          },
+          "response": [
+            {
+              "name": "Success - Group Created",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"_id\": \"507f1f77bcf86cd799439014\",\n  \"isGroup\": true,\n  \"groupName\": \"Development Team\",\n  \"admin\": {\"_id\": \"507f1f77bcf86cd799439011\", \"name\": \"John Doe\"},\n  \"members\": [\n    {\"_id\": \"507f1f77bcf86cd799439011\", \"name\": \"John Doe\"},\n    {\"_id\": \"507f1f77bcf86cd799439013\", \"name\": \"Jane Smith\"}\n  ],\n  \"createdAt\": \"2024-01-15T10:05:00.000Z\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const jsonData = pm.response.json();",
+                  "",
+                  "pm.test(\"Group created successfully\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(jsonData).to.have.property(\"isGroup\", true);",
+                  "    pm.expect(jsonData).to.have.property(\"groupName\");",
+                  "});",
+                  "",
+                  "if (jsonData._id) {",
+                  "    pm.environment.set(\"group_chat_id\", jsonData._id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get My Chats",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/chats/my-chats",
+              "host": ["{{base_url}}"],
+              "path": ["api", "chats", "my-chats"]
+            },
+            "description": "Get all chats for logged-in user with last message."
+          },
+          "response": [
+            {
+              "name": "Success - Chat List",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "[\n  {\n    \"_id\": \"507f1f77bcf86cd799439012\",\n    \"isGroup\": false,\n    \"members\": [...],\n    \"lastMessage\": {\n      \"content\": \"Hello!\",\n      \"createdAt\": \"2024-01-15T10:10:00.000Z\"\n    },\n    \"updatedAt\": \"2024-01-15T10:10:00.000Z\"\n  }\n]"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const jsonData = pm.response.json();",
+                  "",
+                  "pm.test(\"Get chats successfully\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(jsonData).to.be.an(\"array\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Chat by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/chats/{{chat_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "chats", "{{chat_id}}"]
+            },
+            "description": "Get specific chat details."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Get chat by ID\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add Member to Group",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"another_user_id_here\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/chats/{{group_chat_id}}/add-member",
+              "host": ["{{base_url}}"],
+              "path": ["api", "chats", "{{group_chat_id}}", "add-member"]
+            },
+            "description": "Add member to group (admin only)."
+          },
+          "response": []
+        },
+        {
+          "name": "Leave Group",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/chats/{{group_chat_id}}/leave",
+              "host": ["{{base_url}}"],
+              "path": ["api", "chats", "{{group_chat_id}}", "leave"]
+            },
+            "description": "Leave group chat. If admin leaves, new admin assigned automatically."
+          },
+          "response": []
+        }
+      ],
+      "description": "Chat management endpoints. All require JWT authentication.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{auth_token}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "💌 Messages",
+      "item": [
+        {
+          "name": "Send Message (REST Fallback)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chatId\": \"{{chat_id}}\",\n  \"content\": \"Hello! This is a test message.\",\n  \"type\": \"text\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/messages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "messages"]
+            },
+            "description": "Send message via REST API. Primary method is Socket.IO."
+          },
+          "response": [
+            {
+              "name": "Success - Message Sent",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"_id\": \"507f1f77bcf86cd799439015\",\n  \"chatId\": \"507f1f77bcf86cd799439012\",\n  \"senderId\": {\n    \"_id\": \"507f1f77bcf86cd799439011\",\n    \"name\": \"John Doe\"\n  },\n  \"content\": \"Hello! This is a test message.\",\n  \"type\": \"text\",\n  \"status\": \"sent\",\n  \"createdAt\": \"2024-01-15T10:10:00.000Z\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const jsonData = pm.response.json();",
+                  "",
+                  "pm.test(\"Message sent successfully\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(jsonData).to.have.property(\"_id\");",
+                  "    pm.expect(jsonData).to.have.property(\"content\");",
+                  "    pm.expect(jsonData).to.have.property(\"senderId\");",
+                  "});",
+                  "",
+                  "if (jsonData._id) {",
+                  "    pm.environment.set(\"last_message_id\", jsonData._id);",
+                  "}",
+                  "",
+                  "console.log(\"Message sent:\", jsonData.content);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send Image Message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chatId\": \"{{chat_id}}\",\n  \"content\": \"Check out this photo!\",\n  \"type\": \"image\",\n  \"fileUrl\": \"https://example.com/images/photo.jpg\",\n  \"fileName\": \"photo.jpg\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/messages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "messages"]
+            },
+            "description": "Send image message with file URL."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Chat Messages (Paginated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/messages/chat/{{chat_id}}?page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "messages", "chat", "{{chat_id}}"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number (default: 1)"
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Messages per page (default: 20, max: 100)"
+                }
+              ]
+            },
+            "description": "Get paginated messages for a chat. Oldest first."
+          },
+          "response": [
+            {
+              "name": "Success - Paginated Messages",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"messages\": [\n    {\n      \"_id\": \"507f1f77bcf86cd799439015\",\n      \"senderId\": {\"_id\": \"...\", \"name\": \"John\"},\n      \"content\": \"Hello!\",\n      \"type\": \"text\",\n      \"status\": \"seen\",\n      \"createdAt\": \"2024-01-15T10:10:00.000Z\"\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 20,\n    \"total\": 50,\n    \"hasMore\": true\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const jsonData = pm.response.json();",
+                  "",
+                  "pm.test(\"Get messages successfully\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(jsonData).to.have.property(\"messages\");",
+                  "    pm.expect(jsonData).to.have.property(\"pagination\");",
+                  "});",
+                  "",
+                  "pm.test(\"Pagination has required fields\", function () {",
+                  "    const pag = jsonData.pagination;",
+                  "    pm.expect(pag).to.have.property(\"page\");",
+                  "    pm.expect(pag).to.have.property(\"total\");",
+                  "    pm.expect(pag).to.have.property(\"hasMore\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark Message as Seen",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/messages/{{last_message_id}}/seen",
+              "host": ["{{base_url}}"],
+              "path": ["api", "messages", "{{last_message_id}}", "seen"]
+            },
+            "description": "Mark single message as seen."
+          },
+          "response": []
+        },
+        {
+          "name": "Mark All as Seen",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/messages/chat/{{chat_id}}/seen-all",
+              "host": ["{{base_url}}"],
+              "path": ["api", "messages", "chat", "{{chat_id}}", "seen-all"]
+            },
+            "description": "Mark all messages in chat as seen."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Message",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/messages/{{last_message_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "messages", "{{last_message_id}}"]
+            },
+            "description": "Delete your own message. Only sender can delete."
+          },
+          "response": []
+        }
+      ],
+      "description": "Message endpoints. Primary real-time messaging is via Socket.IO.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{auth_token}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "⚡ Socket.IO Events",
+      "item": [
+        {
+          "name": "Socket Connection Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5050",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "5050"
+            },
+            "description": "Socket.IO connection URL: ws://localhost:5050\n\n**Connection Config:**\n```json\n{\n  \"auth\": {\n    \"token\": \"{{auth_token}}\"\n  }\n}\n```\n\n**Socket Events:**\n\n| Event | Direction | Description |\n|-------|-----------|-------------|\n| `join_chat` | Client → Server | Join a chat room |\n| `leave_chat` | Client → Server | Leave a chat room |\n| `send_message` | Client → Server | Send real-time message |\n| `receive_message` | Server → Client | Receive new message |\n| `typing` | Client → Server | Typing indicator |\n| `mark_seen` | Client → Server | Mark message seen |\n| `message_seen` | Server → Client | Message seen confirmation |\n| `user_online` | Server → Client | User came online |\n| `user_offline` | Server → Client | User went offline |"
+          },
+          "response": []
+        },
+        {
+          "name": "Example: Join Chat Event",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5050"
+            },
+            "description": "**Client emits:**\n```javascript\nsocket.emit('join_chat', '507f1f77bcf86cd799439012');\n```\n\n**Server responds:**\n```javascript\nsocket.on('joined_chat', (data) => {\n  console.log(data); // { chatId: '...', success: true }\n});\n```"
+          },
+          "response": []
+        },
+        {
+          "name": "Example: Send Message Event",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5050"
+            },
+            "description": "**Client emits:**\n```javascript\nsocket.emit('send_message', {\n  chatId: '507f1f77bcf86cd799439012',\n  content: 'Hello!',\n  type: 'text'\n}, (response) => {\n  if (response.success) {\n    console.log('Message saved:', response.message);\n  }\n});\n```\n\n**All clients in room receive:**\n```javascript\nsocket.on('receive_message', (message) => {\n  console.log('New message:', message);\n});\n```"
+          },
+          "response": []
+        },
+        {
+          "name": "Example: Typing Indicator",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5050"
+            },
+            "description": "**Client emits:**\n```javascript\n// Start typing\nsocket.emit('typing', {\n  chatId: '507f1f77bcf86cd799439012',\n  isTyping: true\n});\n\n// Stop typing\nsocket.emit('typing', {\n  chatId: '507f1f77bcf86cd799439012',\n  isTyping: false\n});\n```\n\n**Other users receive:**\n```javascript\nsocket.on('typing', (data) => {\n  console.log(data.userId, 'is typing:', data.isTyping);\n});\n```"
+          },
+          "response": []
+        }
+      ],
+      "description": "Socket.IO event documentation and examples."
+    },
+    {
+      "name": "🔧 Utils",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/",
+              "host": ["{{base_url}}"]
+            },
+            "description": "Basic health check endpoint."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Server is running\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.text()).to.include(\"Hello World\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set Environment Variables",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/"
+            },
+            "description": "**Pre-request Script:**\nSets up default environment variables.\n\n```javascript\npm.environment.set(\"base_url\", \"http://localhost:5050\");\npm.environment.set(\"auth_token\", \"\");\npm.environment.set(\"user_id\", \"\");\npm.environment.set(\"user2_id\", \"\");\npm.environment.set(\"chat_id\", \"\");\npm.environment.set(\"group_chat_id\", \"\");\nconsole.log(\"Environment variables initialized\");\n```"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Initialize environment variables if not set",
+                  "if (!pm.environment.get(\"base_url\")) {",
+                  "    pm.environment.set(\"base_url\", \"http://localhost:5050\");",
+                  "}",
+                  "",
+                  "pm.environment.set(\"auth_token\", \"\");",
+                  "pm.environment.set(\"user_id\", \"\");",
+                  "pm.environment.set(\"user2_id\", \"\");",
+                  "pm.environment.set(\"chat_id\", \"\");",
+                  "pm.environment.set(\"group_chat_id\", \"\");",
+                  "pm.environment.set(\"last_message_id\", \"\");",
+                  "",
+                  "console.log(\"Environment variables initialized\");"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Utility requests and environment setup."
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global pre-request script - runs before every request",
+          "console.log(pm.request.url.toString());"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global test script - runs after every request",
+          "const responseTime = pm.response.responseTime;",
+          "if (responseTime > 1000) {",
+          "    console.warn(\"Slow response: \" + responseTime + \"ms\");",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5050",
+      "type": "string",
+      "description": "API Base URL"
+    },
+    {
+      "key": "auth_token",
+      "value": "",
+      "type": "string",
+      "description": "JWT Token (auto-populated after login)"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "type": "string",
+      "description": "Current user ID"
+    },
+    {
+      "key": "user2_id",
+      "value": "",
+      "type": "string",
+      "description": "Second user ID (for testing)"
+    },
+    {
+      "key": "chat_id",
+      "value": "",
+      "type": "string",
+      "description": "Private chat ID"
+    },
+    {
+      "key": "group_chat_id",
+      "value": "",
+      "type": "string",
+      "description": "Group chat ID"
+    },
+    {
+      "key": "last_message_id",
+      "value": "",
+      "type": "string",
+      "description": "Last sent message ID"
+    },
+    {
+      "key": "registered_email",
+      "value": "",
+      "type": "string",
+      "description": "Email from registration"
+    },
+    {
+      "key": "last_otp",
+      "value": "",
+      "type": "string",
+      "description": "Last OTP received"
+    }
+  ]
+}

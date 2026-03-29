@@ -1,6 +1,15 @@
 import app from './app';
-const PORT = process.env.PORT || 8080;
+import http from 'http';
+import { initSocketServer } from './socket/socket.server';
 
-app.listen(PORT, () => {
+const PORT = process.env.PORT || 5050;
+
+// Create HTTP server
+const httpServer = http.createServer(app);
+
+// Initialize Socket.IO
+initSocketServer(httpServer);
+
+httpServer.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });

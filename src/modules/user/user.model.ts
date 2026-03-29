@@ -7,6 +7,9 @@ export interface IUser extends Document {
   isVerified: boolean;
   otp?: string;
   otpExpiry?: Date;
+  avatar?: string;
+  isOnline: boolean;
+  lastSeen: Date;
 }
 
 const userSchema = new Schema<IUser>(
@@ -31,6 +34,15 @@ const userSchema = new Schema<IUser>(
     },
     otp: String,
     otpExpiry: Date,
+    avatar: String,
+    isOnline: {
+      type: Boolean,
+      default: false,
+    },
+    lastSeen: {
+      type: Date,
+      default: Date.now,
+    },
   },
   { timestamps: true },
 );

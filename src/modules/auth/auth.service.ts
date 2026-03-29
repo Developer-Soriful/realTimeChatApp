@@ -8,7 +8,7 @@ const generateOtp = () => {
 }
 
 export const authService = {
-  // ✅ Register
+  // Register
   async registerUser(payload: any) {
     const { name, email, password } = payload
 
@@ -33,7 +33,8 @@ export const authService = {
 
     return {
       message: 'User registered. Verify OTP.',
-      email: user.email
+      email: user.email,
+      otp: user.otp
     }
   },
 
@@ -82,7 +83,8 @@ export const authService = {
     )
 
     return {
-      token
+      token,
+      user
     }
   }
 }
